@@ -1,0 +1,16 @@
+gcp_project_id               = "your-gcp-project"
+cloudflare_account_id        = "your-cloudflare-account-id"
+cloudflare_workers_subdomain = "your-workers-dev-subdomain"
+cloudflare_api_token         = "your-cloudflare-api-token"
+
+gcp_credentials = <<EOT
+{
+  "type": "service_account",
+  "project_id": "your-gcp-project",
+  "private_key_id": "replace-me",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nreplace-me\n-----END PRIVATE KEY-----\n",
+  "client_email": "terraform-poc@your-gcp-project.iam.gserviceaccount.com",
+  "client_id": "replace-me",
+  "token_uri": "https://oauth2.googleapis.com/token"
+}
+EOT
