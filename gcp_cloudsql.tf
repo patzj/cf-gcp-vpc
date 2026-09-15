@@ -1,3 +1,4 @@
+/*
 resource "random_password" "sql" {
   length  = 24
   special = false
@@ -37,3 +38,4 @@ resource "google_sql_user" "user" {
   password        = random_password.sql.result
   deletion_policy = "ABANDON"
 }
+*/

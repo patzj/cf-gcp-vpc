@@ -1,3 +1,4 @@
+/*
 resource "google_redis_instance" "cache" {
   name                = "${var.name_prefix}-redis"
   tier                = "BASIC"
@@ -10,3 +11,4 @@ resource "google_redis_instance" "cache" {
 
   depends_on = [google_service_networking_connection.private]
 }
+*/

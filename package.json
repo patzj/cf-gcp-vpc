@@ -1,16 +1,22 @@
 {
   "name": "cf-gcp-vpc",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "build": "tsc --noEmit && esbuild worker.ts --bundle --format=esm --platform=node --conditions=workerd --outfile=dist/worker.js"
+    "build": "tsc --noEmit && esbuild worker.ts --bundle --format=esm --platform=node --conditions=workerd --outfile=dist/worker.js",
+    "test": "tsx --test packages/nfs-client/test/*.test.ts test/*.test.ts"
   },
   "dependencies": {
+    "@cf-gcp-vpc/nfs-client": "*",
     "postgres": "^3.4.5"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.0.0",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",
+    "tsx": "^4.20.6",
     "typescript": "^5.9.2"
   }
 }

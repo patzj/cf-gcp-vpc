@@ -5,10 +5,12 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "5.22.0"
     }
-    random = {
-      source  = "hashicorp/random"
-      version = "3.7.2"
-    }
+    /*
+      random = {
+        source  = "hashicorp/random"
+        version = "3.7.2"
+      }
+    */
     time = {
       source  = "hashicorp/time"
       version = "~> 0.13"

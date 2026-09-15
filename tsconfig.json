@@ -8,5 +8,5 @@
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["worker.ts"]
+  "include": ["worker.ts", "packages/**/*.ts", "test/**/*.ts"]
 }

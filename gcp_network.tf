@@ -12,6 +12,7 @@ resource "google_compute_subnetwork" "subnet" {
   ip_cidr_range = "10.10.0.0/24"
 }
 
+/*
 resource "google_compute_global_address" "private_services" {
   name          = "${var.name_prefix}-private-services"
   purpose       = "VPC_PEERING"
@@ -25,6 +26,7 @@ resource "google_service_networking_connection" "private" {
   service                 = "servicenetworking.googleapis.com"
   reserved_peering_ranges = [google_compute_global_address.private_services.name]
 }
+*/
 
 resource "google_compute_router" "router" {
   name    = "${var.name_prefix}-router"
