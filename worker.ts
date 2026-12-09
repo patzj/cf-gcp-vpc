@@ -1,116 +1,35 @@
-import { NfsFileSystem, toNfsError, type NfsError } from "@cf-gcp-vpc/nfs-client";
-import {
-  WorkersVpcTransport,
-  type PrivateNetworkBinding,
-} from "@cf-gcp-vpc/nfs-client/workers";
-
-const FILE_PATH = "/reports/hello.txt";
-const FILE_BYTES = 25;
-const JSON_HEADERS = {
-  "content-type": "application/json",
-  "cache-control": "no-store",
-};
-
-interface Env {
-  PRIVATE_NETWORK: PrivateNetworkBinding;
-  FILESTORE_IP: string;
-  NFS_EXPORT_PATH: string;
-  NFS_EXPECTED_SHA256: string;
-}
-
-function createNfs(env: Env, request?: Request): NfsFileSystem {
-  const requestId = request?.headers.get("cf-ray") ?? crypto.randomUUID();
-  return new NfsFileSystem({
-    transport: new WorkersVpcTransport(env.PRIVATE_NETWORK),
-    server: env.FILESTORE_IP,
-    exportPath: env.NFS_EXPORT_PATH,
-    uid: 1000,
-    gid: 1000,
-    maxReadBytes: 1024 * 1024,
-    timeoutMs: 10_000,
-    onOperation: (event) => console.log(JSON.stringify({
-      ...event,
-      requestId,
-      operation: event.operation === "verifyFile" ? "health" : "readFile",
-    })),
-  });
-}
-
-async function checkNfs(env: Env, request?: Request): Promise<void> {
-  const nfs = createNfs(env, request);
-  await nfs.verifyFile(FILE_PATH, {
-    bytes: FILE_BYTES,
-    sha256: env.NFS_EXPECTED_SHA256,
-  }, request?.signal);
-}
-
-function json(body: object, status: number): Response {
-  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
-}
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const path = new URL(request.url).pathname;
-    if (request.method !== "GET") {
-      return json({ error: "not found" }, 404);
-    }
-
-    if (path === `/files${FILE_PATH}`) {
-      try {
-        const nfs = createNfs(env, request);
-        return new Response(await nfs.readStream(FILE_PATH, request.signal), {
-          headers: {
-            "content-type": "text/plain; charset=utf-8",
-            "cache-control": "no-store",
-          },
-        });
-      } catch (error) {
-        const { stage, message } = toNfsError(error);
-        return json({ stage, error: message }, stage === "timeout" ? 504 : 502);
-      }
-    }
-
-    if (path !== "/health") {
-      return json({ error: "not found" }, 404);
-    }
-
-    let nfsOk = false;
-    let nfsError: NfsError | undefined;
-
-    try {
-      await checkNfs(env, request);
-      nfsOk = true;
-    } catch (error) {
-      nfsOk = false;
-      nfsError = toNfsError(error);
-    }
-
-    const healthy = nfsOk;
-
-    return json(
-      {
-        status: healthy ? "ok" : "error",
-        nfs: nfsOk ? "ok" : "failed",
-        ...(nfsError
-          ? { stage: nfsError.stage, error: nfsError.message }
-          : { path: FILE_PATH, bytes: FILE_BYTES, sha256: env.NFS_EXPECTED_SHA256 }),
-      },
-      healthy ? 200 : 503,
-    );
-  },
-};
-
-/* Previous Cloud SQL and Memorystore health check, preserved while those
-resources are disabled.
-
+import { authSys, connectNfs3 } from "enefes";
 import postgres from "postgres";
 
 interface Env {
-  HYPERDRIVE: Hyperdrive;
   PRIVATE_NETWORK: {
-    connect(address: string): Promise<Socket>;
+    connect(address: string): Socket | Promise<Socket>;
   };
+  FILESTORE_IP: string;
+  NFS_EXPORT_PATH: string;
+  /** JSON array of the seeded paths, e.g. ["/reports/2026/q4/summary.txt"]. */
+  NFS_SEED_FILES: string;
+  HYPERDRIVE: Hyperdrive;
   REDIS_HOST: string;
+}
+
+function connectNfs(env: Env) {
+  return connectNfs3({
+    host: env.FILESTORE_IP,
+    connect: (address) => env.PRIVATE_NETWORK.connect(address),
+    path: env.NFS_EXPORT_PATH,
+    credential: authSys({ uid: 1000, gid: 1000 }),
+  });
+}
+
+/** Mounts the export and reads its root attributes. */
+async function checkNfs(env: Env): Promise<void> {
+  const nfs = await connectNfs(env);
+  try {
+    await nfs.getattr(nfs.root);
+  } finally {
+    await nfs.close();
+  }
 }
 
 async function checkCloudSql(env: Env): Promise<void> {
@@ -118,7 +37,11 @@ async function checkCloudSql(env: Env): Promise<void> {
     max: 1,
     fetch_types: false,
   });
-  await sql`SELECT 1`;
+  try {
+    await sql`SELECT 1`;
+  } finally {
+    await sql.end();
+  }
 }
 
 async function checkRedis(env: Env): Promise<void> {
@@ -142,31 +65,53 @@ async function checkRedis(env: Env): Promise<void> {
   }
 }
 
-let cloudSqlOk = false;
-let redisOk = false;
+/** Every check reported by /health, keyed by its name in the response. */
+const CHECKS: Record<string, (env: Env) => Promise<void>> = {
+  nfs: checkNfs,
+  cloudSql: checkCloudSql,
+  redis: checkRedis,
+};
 
-try {
-  await checkCloudSql(env);
-  cloudSqlOk = true;
-} catch {
-  cloudSqlOk = false;
+async function health(env: Env): Promise<Response> {
+  const checks = Object.entries(CHECKS);
+  const results = await Promise.allSettled(checks.map(([, check]) => check(env)));
+  const report: Record<string, string> = {};
+  checks.forEach(([name], i) => {
+    const result = results[i];
+    report[name] = result.status === "fulfilled" ? "ok" : "failed";
+    if (result.status === "rejected") console.error(`${name} check failed:`, result.reason);
+  });
+  const healthy = results.every((result) => result.status === "fulfilled");
+  return Response.json({ status: healthy ? "ok" : "error", ...report }, { status: healthy ? 200 : 503 });
 }
 
-try {
-  await checkRedis(env);
-  redisOk = true;
-} catch {
-  redisOk = false;
+/** Streams a seeded file. */
+async function readFile(env: Env, path: string): Promise<Response> {
+  try {
+    const nfs = await connectNfs(env);
+    const { handle, attributes } = await nfs.lookupPath(path);
+    return new Response(nfs.readStream(handle), {
+      headers: { "content-length": String(attributes.size) },
+    });
+  } catch (error) {
+    return Response.json({ error: String(error) }, { status: 502 });
+  }
 }
 
-const healthy = cloudSqlOk && redisOk;
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { pathname } = new URL(request.url);
 
-return json(
-  {
-    status: healthy ? "ok" : "error",
-    cloudSql: cloudSqlOk ? "ok" : "failed",
-    redis: redisOk ? "ok" : "failed",
+    if (pathname === "/health") {
+      return health(env);
+    }
+
+    // Only seeded files are served.
+    const path = pathname.slice("/files".length);
+    if (pathname.startsWith("/files/") && JSON.parse(env.NFS_SEED_FILES).includes(path)) {
+      return readFile(env, path);
+    }
+
+    return Response.json({ error: "not found" }, { status: 404 });
   },
-  healthy ? 200 : 503,
-);
-*/
+};

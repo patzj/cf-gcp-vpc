@@ -1,9 +1,15 @@
 locals {
-  cloudflared_ip       = "10.10.0.10"
-  nfs_seed_ip          = "10.10.0.11"
-  nfs_seed_content     = "hello from GCP Filestore\n"
-  nfs_seed_content_b64 = base64encode(local.nfs_seed_content)
-  nfs_seed_sha256      = sha256(local.nfs_seed_content)
+  cloudflared_ip = "10.10.0.10"
+  nfs_seed_ip    = "10.10.0.11"
+  nfs_seed_dir   = "${path.module}/seed"
+
+  # Every file under seed/, keyed by its absolute path inside the share.
+  nfs_seed_files = {
+    for f in fileset(local.nfs_seed_dir, "**") : "/${f}" => {
+      b64    = filebase64("${local.nfs_seed_dir}/${f}")
+      sha256 = filesha256("${local.nfs_seed_dir}/${f}")
+    }
+  }
 }
 
 resource "google_filestore_instance" "nfs" {

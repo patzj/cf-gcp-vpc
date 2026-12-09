@@ -4,9 +4,9 @@
     "module": "ES2022",
     "moduleResolution": "bundler",
     "lib": ["ES2022"],
-    "types": ["@cloudflare/workers-types", "node"],
+    "types": ["@cloudflare/workers-types"],
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["worker.ts", "packages/**/*.ts", "test/**/*.ts"]
+  "include": ["worker.ts"]
 }

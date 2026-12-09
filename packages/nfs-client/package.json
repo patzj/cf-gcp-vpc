@@ -1,9 +1,0 @@
-{
-  "name": "@cf-gcp-vpc/nfs-client",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts",
-    "./workers": "./src/workers.ts"
-  }
-}

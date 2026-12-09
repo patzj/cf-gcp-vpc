@@ -18,10 +18,7 @@ output "gcp_zone" {
   value = var.gcp_zone
 }
 
-output "seed_file_sha256" {
-  value = local.nfs_seed_sha256
-}
-
-output "seed_file_path" {
-  value = "/reports/hello.txt"
+output "seed_files" {
+  description = "SHA-256 of each seeded file, keyed by its path in the share."
+  value       = { for path, f in local.nfs_seed_files : path => f.sha256 }
 }

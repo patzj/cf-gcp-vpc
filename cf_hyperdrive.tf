@@ -1,4 +1,3 @@
-/*
 resource "cloudflare_hyperdrive_config" "postgres" {
   account_id = var.cloudflare_account_id
   name       = "${var.name_prefix}-postgres-hyperdrive"
@@ -15,4 +14,3 @@ resource "cloudflare_hyperdrive_config" "postgres" {
 
   depends_on = [time_sleep.cloudflared_startup]
 }
-*/

@@ -29,34 +29,11 @@ resource "google_compute_instance" "nfs_seed" {
     }
   }
 
-  metadata_startup_script = <<-SCRIPT
-    #!/bin/bash
-    set -euo pipefail
-
-    mount_point="/mnt/filestore"
-    apt-get update
-    apt-get install -y nfs-common
-    mkdir -p "$mount_point"
-    mount -o rw,vers=3,proto=tcp \
-      "${google_filestore_instance.nfs.networks[0].ip_addresses[0]}:/share" \
-      "$mount_point"
-    trap 'umount "$mount_point" || true' EXIT
-
-    install -d -m 0755 "$mount_point/reports"
-    echo "${local.nfs_seed_content_b64}" | base64 --decode \
-      > "$mount_point/reports/hello.txt"
-    chmod 0644 "$mount_point/reports/hello.txt"
-
-    actual_sha256="$(sha256sum "$mount_point/reports/hello.txt" | cut -d ' ' -f 1)"
-    test "$actual_sha256" = "${local.nfs_seed_sha256}"
-    logger -t nfs-seed \
-      "NFS_SEED_READY path=/reports/hello.txt sha256=$actual_sha256"
-
-    sync
-    umount "$mount_point"
-    trap - EXIT
-    shutdown -h now
-  SCRIPT
+  metadata_startup_script = templatefile("${path.module}/templates/nfs-seed.sh.tftpl", {
+    filestore_ip = google_filestore_instance.nfs.networks[0].ip_addresses[0]
+    share        = "/${google_filestore_instance.nfs.file_shares[0].name}"
+    files        = local.nfs_seed_files
+  })
 
   depends_on = [google_compute_router_nat.nat]
 }

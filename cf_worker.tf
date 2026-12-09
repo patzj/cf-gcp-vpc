@@ -21,25 +21,21 @@ resource "cloudflare_worker_version" "health" {
     content_type = "application/javascript+module"
   }]
   bindings = [
-    /*
     {
       name = "HYPERDRIVE"
       type = "hyperdrive"
       id   = cloudflare_hyperdrive_config.postgres.id
     },
-    */
     {
       name      = "PRIVATE_NETWORK"
       type      = "vpc_network"
       tunnel_id = cloudflare_zero_trust_tunnel_cloudflared.gcp.id
     },
-    /*
     {
       name = "REDIS_HOST"
       type = "plain_text"
       text = google_redis_instance.cache.host
     },
-    */
     {
       name = "FILESTORE_IP"
       type = "plain_text"
@@ -51,9 +47,9 @@ resource "cloudflare_worker_version" "health" {
       text = "/share"
     },
     {
-      name = "NFS_EXPECTED_SHA256"
+      name = "NFS_SEED_FILES"
       type = "plain_text"
-      text = local.nfs_seed_sha256
+      text = jsonencode(keys(local.nfs_seed_files))
     },
   ]
 

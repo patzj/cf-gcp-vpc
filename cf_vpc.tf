@@ -1,4 +1,3 @@
-/*
 resource "cloudflare_connectivity_directory_service" "postgres" {
   account_id   = var.cloudflare_account_id
   name         = "${var.name_prefix}-postgres-service"
@@ -15,4 +14,3 @@ resource "cloudflare_connectivity_directory_service" "postgres" {
     }
   }
 }
-*/
