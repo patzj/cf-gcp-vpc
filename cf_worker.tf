@@ -35,7 +35,27 @@ resource "cloudflare_worker_version" "health" {
       name = "REDIS_HOST"
       type = "plain_text"
       text = google_redis_instance.cache.host
-    }
+    },
+    {
+      name = "FILESTORE_IP"
+      type = "plain_text"
+      text = google_filestore_instance.nfs.networks[0].ip_addresses[0]
+    },
+    {
+      name = "NFS_EXPORT_PATH"
+      type = "plain_text"
+      text = "/share"
+    },
+    {
+      name = "NFS_SEED_FILES"
+      type = "plain_text"
+      text = jsonencode(keys(local.nfs_seed_files))
+    },
+  ]
+
+  depends_on = [
+    time_sleep.cloudflared_startup,
+    time_sleep.nfs_seed,
   ]
 }
 

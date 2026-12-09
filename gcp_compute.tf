@@ -10,6 +10,7 @@ resource "google_compute_instance" "cloudflared" {
   }
   network_interface {
     subnetwork = google_compute_subnetwork.subnet.id
+    network_ip = local.cloudflared_ip
   }
   service_account {
     email  = google_service_account.cloudflared.email

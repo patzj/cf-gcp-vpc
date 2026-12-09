@@ -1,0 +1,8 @@
+Q4 2026 summary
+===============
+
+Served from GCP Filestore over NFSv3 by a Cloudflare Worker using enefes.
+
+- Requests served: 1,284
+- Median read latency: 42 ms
+- Errors: 0
